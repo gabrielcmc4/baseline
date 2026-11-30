@@ -23,7 +23,7 @@ DataWidget(BasePage({
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: px(480), h: px(480), color: C.bg });
     W.head = createWidget(widget.TEXT, { x: px(90), y: px(40), w: px(300), h: px(40), color: C.sand, text_size: px(26), align_h: align.CENTER_H, align_v: align.CENTER_V, text: 'BASELINE' });
     W.hl = createWidget(widget.BUTTON, { x: px(78), y: px(84), w: px(324), h: px(196), radius: px(98), normal_color: C.ball, press_color: C.ballDown, color: C.espresso, text_size: px(38), text: '★ ' + t('highlight'), click_func: () => this.mark('h') });
-    W.undo = createWidget(widget.BUTTON, { x: px(24), y: px(296), w: px(80), h: px(60), radius: px(30), normal_color: C.card, press_color: C.cardDown, color: C.sand, text_size: px(30), text: '↶', click_func: () => this.undo() });
+    W.undo = createWidget(widget.BUTTON, { x: px(24), y: px(296), w: px(80), h: px(60), radius: px(30), normal_color: C.card, press_color: C.cardDown, color: C.sand, text_size: px(20), text: t('undo'), click_func: () => this.undo() });
     W.score = createWidget(widget.TEXT, { x: px(110), y: px(296), w: px(260), h: px(60), color: C.white, text_size: px(34), align_h: align.CENTER_H, align_v: align.CENTER_V, text: '' });
     W.sync = createWidget(widget.TEXT, { x: px(376), y: px(296), w: px(80), h: px(60), color: C.sand, text_size: px(22), align_h: align.CENTER_H, align_v: align.CENTER_V, text: '' });
     W.me = createWidget(widget.BUTTON, { x: px(92), y: px(364), w: px(144), h: px(76), radius: px(38), normal_color: C.card, press_color: C.cardDown, color: C.white, text_size: px(30), text: '+ ' + t('me'), click_func: () => this.mark('a') });

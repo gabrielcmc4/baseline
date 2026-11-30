@@ -37,3 +37,6 @@ msgstr "Longa"
 msgid "res_wide"
 msgstr "Fora (lado)"
 
+
+msgid "undo"
+msgstr "DESF."

@@ -37,3 +37,6 @@ msgstr "Long"
 msgid "res_wide"
 msgstr "Wide"
 
+
+msgid "undo"
+msgstr "UNDO"

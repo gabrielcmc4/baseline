@@ -4,7 +4,7 @@ A **workout extension**: a page that lives inside the watch's own workout (Tenni
 recording while you use it.
 
 - **★ Highlight**: tap after a point you want to see again. Baseline later shows the rally that ended just before the tap.
-- **+ ME / + OPP**: count points; the tennis score (games, sets, tie-break) shows on the page. **↶** takes back the last point.
+- **+ ME / + OPP**: count points; the tennis score (games, sets, tie-break) shows on the page. **UNDO** (DESF.) takes back the last point.
 - **✓ / …**: whether the session has reached the phone yet. Marks are kept on the watch until it has.
 - **Live rally** (optional): if the Baseline recorder on the phone is analysing while it records, a highlight shows the rally it saw
   (balls, winner, speed and spin of the last shot, and its path seen from above) for 9 seconds. Tap the card to close it.
