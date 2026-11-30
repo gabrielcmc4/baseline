@@ -21,7 +21,6 @@ DataWidget(BasePage({
   state: { s: null, w: {}, fbTimer: null, dots: [] },
   build() { const W = this.state.w;
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: px(480), h: px(480), color: C.bg });
-    W.head = createWidget(widget.TEXT, { x: px(90), y: px(40), w: px(300), h: px(40), color: C.sand, text_size: px(26), align_h: align.CENTER_H, align_v: align.CENTER_V, text: 'BASELINE' });
     W.hl = createWidget(widget.BUTTON, { x: px(78), y: px(84), w: px(324), h: px(196), radius: px(98), normal_color: C.ball, press_color: C.ballDown, color: C.espresso, text_size: px(38), text: '★ ' + t('highlight'), click_func: () => this.mark('h') });
     W.undo = createWidget(widget.BUTTON, { x: px(24), y: px(296), w: px(80), h: px(60), radius: px(30), normal_color: C.card, press_color: C.cardDown, color: C.sand, text_size: px(20), text: t('undo'), click_func: () => this.undo() });
     W.score = createWidget(widget.TEXT, { x: px(110), y: px(296), w: px(260), h: px(60), color: C.white, text_size: px(34), align_h: align.CENTER_H, align_v: align.CENTER_V, text: '' });
@@ -40,7 +39,7 @@ DataWidget(BasePage({
   mark(kind) { buzz(); const s = this.state.s = store.add(kind); this.refresh(); this.send(); if (kind === 'h') this.askLive(s.marks[s.marks.length - 1][0]); },
   undo() { this.state.s = store.undoPoint(); this.refresh(); this.send(); },
   refresh() { const s = this.state.s, W = this.state.w; if (!s) return; const n = highlights(s);
-    W.head.setProperty(prop.MORE, { text: n ? '★ ' + n : 'BASELINE' }); W.score.setProperty(prop.MORE, { text: fmt(s) }); W.sync.setProperty(prop.MORE, { text: s.sent >= s.marks.length ? '✓' : '…' }); },
+    W.hl.setProperty(prop.MORE, { text: '★ ' + t('highlight') + (n ? ' · ' + n : '') }); W.score.setProperty(prop.MORE, { text: fmt(s) }); W.sync.setProperty(prop.MORE, { text: s.sent >= s.marks.length ? '✓' : '…' }); },
   // the whole session goes to the phone each time (it is small); the Zepp app keeps it for the "Open in Baseline" link
   send(s0) { const s = s0 || this.state.s; if (!s) return; const n = s.marks.length;
     try { this.request({ method: 'marks', params: { id: s.id, code: encode(s), hl: highlights(s), pts: points(s).length, closed: !!s.closed, pt: PT } }, { timeout: 8000 })
