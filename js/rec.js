@@ -4,6 +4,7 @@
 // the video later. Video goes to this site's private storage piece by piece (rec-worker.js), or straight into a
 // folder the user picks where the browser allows it (Chrome/Edge on a computer).
 import { finalize } from './fmp4.js';
+import { createLive } from './rec-live.js';
 const D = {
   startTitle: ['Gravar para o Baseline', 'Record for Baseline'],
   startSub: ['Escolha lente, resolução e quadros por segundo, marque os melhores momentos com um toque e leve o vídeo direto para a análise. O vídeo fica no seu aparelho.', 'Pick the lens, resolution and frame rate, mark the best moments with one tap and take the video straight to the analysis. The video stays on your device.'],
@@ -48,6 +49,15 @@ const D = {
   shareNo: ['Este navegador não compartilha arquivos. Use "Baixar vídeo".', 'This browser cannot share files. Use "Download video".'],
   levelPerm: ['Permita o acesso ao movimento para ver o nível.', 'Allow motion access to see the level.'],
   free: ['livres', 'free'], battery: ['bateria', 'battery'],
+  optLive: ['Ao vivo (experimental)', 'Live (experimental)'], optLiveD: ['Analisa enquanto grava: a cada rali mostra quantas bolas, se foi winner, velocidade e efeito da última bola, e manda para o relógio. Gasta mais bateria e esquenta o celular.', 'Analyses while recording: after each rally shows how many balls, whether it was a winner, speed and spin of the last ball, and sends it to the watch. Uses more battery and warms the phone.'],
+  liveMode: ['O que vai gravar', 'What you are recording'], modeMatch: ['Jogo', 'Match'], modeCoach: ['Aula ou bate-bola', 'Lesson or rally practice'], liveFind: ['Procurar a quadra de novo', 'Look for the court again'],
+  liveLooking: ['Procurando a quadra na imagem…', 'Looking for the court in the picture…'], liveFound: ['Quadra encontrada ({n} linhas, em verde). Pode gravar.', 'Court found ({n} lines, in green). You can record.'],
+  liveNone: ['Não achei a quadra. Enquadre as duas linhas de fundo, com o celular firme, e procure de novo.', 'Could not find the court. Frame both baselines, with the phone steady, and look again.'],
+  liveOff: ['Ao vivo desligado: a quadra não foi encontrada.', 'Live is off: the court was not found.'],
+  rallyH: ['Rali de {n} bolas', 'Rally of {n} balls'], serveH: ['Saque', 'Serve'], winMe: ['winner seu', 'your winner'], winOpp: ['winner dele', 'their winner'], errMe: ['erro seu', 'your error'], errOpp: ['erro dele', 'their error'],
+  lastBall: ['última: {v} km/h', 'last: {v} km/h'], spin_top: ['topspin', 'topspin'], spin_slice: ['slice', 'slice'], spin_flat: ['chapada', 'flat'],
+  res_in: ['dentro', 'in'], res_net: ['na rede', 'in the net'], res_long: ['longa', 'long'], res_wide: ['fora na lateral', 'wide'], res_out: ['fora', 'out'],
+  liveStat: ['ao vivo {f} q/s', 'live {f} fps'], liveSignIn: ['Entrar com Google (para mandar ao relógio)', 'Sign in with Google (to send to the watch)'],
 };
 let lang; try { lang = localStorage.getItem('baseline-lang'); } catch (e) {}
 if (lang !== 'pt' && lang !== 'en') lang = (navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en';
@@ -63,9 +73,10 @@ const $ = id => document.getElementById(id);
 const pv = $('pv');
 const RES = { 480: [854, 480], 720: [1280, 720], 1080: [1920, 1080], 1440: [2560, 1440], 2160: [3840, 2160] };
 const S = { stream: null, track: null, caps: null, rec: null, cur: null, sink: null, opfs: null, dirHandle: null, wake: null, timer: null, lastHidden: 0, chain: Promise.resolve() };
-const cfg = Object.assign({ res: '1080', fps: '60', q: '0.14', dest: 'local', guide: true, level: false, pts: false, lock: false, lens: '' }, (() => { try { return JSON.parse(localStorage.getItem('baseline.rec') || '{}'); } catch (e) { return {}; } })());
+const cfg = Object.assign({ res: '1080', fps: '60', q: '0.14', dest: 'local', guide: true, level: false, pts: false, lock: false, lens: '', live: false, liveMode: 'match' }, (() => { try { return JSON.parse(localStorage.getItem('baseline.rec') || '{}'); } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem('baseline.rec', JSON.stringify(cfg)); } catch (e) {} };
 window.__rec = S; // for tests
+Object.defineProperty(S, 'live', { get: () => live });
 
 function toast(s, ms = 2600) { const el = $('toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), ms); }
 const fmtDur = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -103,7 +114,7 @@ async function openCam() { if (S.stream) S.stream.getTracks().forEach(k => k.sto
   let st; try { st = await navigator.mediaDevices.getUserMedia({ video: v, audio: a }); } catch (e) { if (cfg.lens && /Overconstrained|NotFound/.test(e.name)) { cfg.lens = ''; return openCam(); } try { st = await navigator.mediaDevices.getUserMedia({ video: v, audio: false }); } catch (e2) { throw e; } }
   S.stream = st; S.track = st.getVideoTracks()[0]; S.caps = S.track.getCapabilities ? S.track.getCapabilities() : null; pv.srcObject = st; try { await pv.play(); } catch (e) {}
   S.track.addEventListener('ended', () => { if (S.rec && S.rec.state !== 'inactive') { toast(t('ended'), 6000); stopRec(); } });
-  if (cfg.lock) lock(true); await fillLenses(); fillModes(); info(); }
+  if (cfg.lock) lock(true); await fillLenses(); fillModes(); info(); if (live) { live.dispose(); live = null; drawCourt(null); } if (cfg.live) setTimeout(liveCourt, 1500); }
 async function fillLenses() { const sel = $('lens'); sel.innerHTML = ''; let cams = []; try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) {}
   const curId = S.track && S.track.getSettings().deviceId; for (const d of cams) { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('Camera ' + (sel.length + 1)); if (d.deviceId === curId) o.selected = true; sel.appendChild(o); } sel.disabled = cams.length < 2; }
 function fillModes() { const c = S.caps || {}, wmax = c.width && c.width.max, hmax = c.height && c.height.max, fmax = c.frameRate && c.frameRate.max; const long = Math.max(wmax || 0, hmax || 0), short = Math.min(wmax || 0, hmax || 0);
@@ -123,14 +134,14 @@ let spaceInfo = null, batt = null;
 async function refreshSpace() { try { const e = await navigator.storage.estimate(); spaceInfo = Math.max(0, e.quota - e.usage); } catch (e) { spaceInfo = null; } info(); return spaceInfo; }
 function bps() { const s = S.track ? S.track.getSettings() : {}; const [w, h] = RES[cfg.res] || RES[1080]; const px = (s.width || w) * (s.height || h) * (s.frameRate || +cfg.fps); return Math.round(Math.min(80e6, Math.max(2e6, px * +cfg.q))); }
 function fitGuide() { const g = $('guide'), vw = pv.videoWidth, vh = pv.videoHeight; if (!vw || !vh) return; const W = innerWidth, H = innerHeight, k = Math.min(W / vw, H / vh), w = vw * k, h = vh * k;
-  Object.assign(g.style, { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' }); }
+  const st = { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' }; Object.assign(g.style, st); Object.assign($('found').style, st); }
 pv.addEventListener('loadedmetadata', fitGuide); pv.addEventListener('resize', fitGuide); addEventListener('resize', fitGuide);
 function info() { const el = $('info'); if (!el) return; const s = S.track ? S.track.getSettings() : null; if (!s) { el.textContent = ''; return; } const parts = [s.width + '×' + s.height, Math.round(s.frameRate || 0) + ' fps', Math.round(bps() / 1e6) + ' Mb/s'];
   if (spaceInfo != null && S.sink && S.sink.kind === 'opfs') parts.push('~' + fmtMin(spaceInfo * 8 / bps() / 60) + ' ' + t('free')); if (batt) parts.push(t('battery') + ' ' + Math.round(batt.level * 100) + '%' + (batt.charging ? ' ⚡' : ''));
-  el.textContent = parts.join(' · '); $('rotate').hidden = !(innerHeight > innerWidth && !(S.rec && S.rec.state === 'recording')); }
+  if (liveStat && live && live.running) parts.push(t('liveStat', { f: liveStat.fps }) + (liveStat.ms ? ' · ' + liveStat.ms + ' ms' : '') + (liveStat.error ? ' · ' + liveStat.error : '')); el.textContent = parts.join(' · '); $('rotate').hidden = !(innerHeight > innerWidth && !(S.rec && S.rec.state === 'recording')); }
 
 // ---------- recording
-function sidecar(c) { return { format: 'baseline-rec', v: 1, file: c.name, startMs: c.startMs, durationMs: c.durationMs == null ? null : c.durationMs, fps: c.fps, width: c.w, height: c.h, tzOffsetMin: -new Date(c.startMs).getTimezoneOffset(), device: devName(), app: 'web', mime: c.mime, bitrate: c.bps, lens: c.lens, gaps: c.gaps, source: 'phone', marks: c.marks }; }
+function sidecar(c) { return { format: 'baseline-rec', v: 1, file: c.name, startMs: c.startMs, durationMs: c.durationMs == null ? null : c.durationMs, fps: c.fps, width: c.w, height: c.h, tzOffsetMin: -new Date(c.startMs).getTimezoneOffset(), device: devName(), app: 'web', mime: c.mime, bitrate: c.bps, lens: c.lens, gaps: c.gaps, source: 'phone', marks: c.marks, ...(c.live ? { live: c.live } : {}) }; }
 const jsonName = n => n.replace(/\.[^.]+$/, '') + '.baseline.json';
 function writeSide(c) { if (!c || !c.sink || !c.opened) return Promise.resolve(); return c.sink.json(jsonName(c.name), JSON.stringify(sidecar(c), null, 1)).catch(e => console.warn('sidecar', e)); }
 let sideT = 0; const writeSideSoon = () => { clearTimeout(sideT); sideT = setTimeout(() => writeSide(S.cur), 800); };
@@ -141,13 +152,13 @@ async function startRec() { if (!window.MediaRecorder) { toast(t('noRec'), 6000)
   const mime = pickMime(), s = S.track.getSettings(), b = bps(); const opts = { videoBitsPerSecond: b, audioBitsPerSecond: 128000, videoKeyFrameIntervalDuration: 1000 }; /* a key picture every second: a crash loses at most about a second, and the analysis can jump anywhere */ if (mime) opts.mimeType = mime;
   let rec; try { rec = new MediaRecorder(S.stream, opts); } catch (e) { console.warn('recorder options refused', opts, e); rec = new MediaRecorder(S.stream); }
   const c = S.cur = { sink, rec, mime: rec.mimeType || mime || 'video/mp4', bps: b, fps: Math.round((s.frameRate || +cfg.fps) * 100) / 100, w: s.width, h: s.height, lens: (S.track.label || '').slice(0, 60), marks: [], gaps: [], startMs: null, bytes: 0, opened: false, failed: false, name: null };
-  rec.onstart = ev => { const now = Date.now(), ts = performance.timeOrigin + ev.timeStamp; c.startMs = Math.round(Math.abs(ts - now) < 5000 ? ts : now); };
+  rec.onstart = ev => { const now = Date.now(), ts = performance.timeOrigin + ev.timeStamp; c.startMs = Math.round(Math.abs(ts - now) < 5000 ? ts : now); if (cfg.live && live && live.court) live.start({ mode: cfg.liveMode, epoch0: c.startMs }).catch(e => { console.warn('live', e); toast(t('liveOff'), 5000); }); };
   rec.ondataavailable = e => { if (!e.data || !e.data.size) return; const blob = e.data; S.chain = S.chain.then(async () => { if (c.failed) return; const buf = await blob.arrayBuffer(); if (!c.opened) { if (!c.startMs) c.startMs = Date.now(); const u = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)); const webm = u[0] === 0x1a && u[1] === 0x45 && u[2] === 0xdf && u[3] === 0xa3; /* the container actually written (a browser may fall back from the one asked for) */ c.mime = rec.mimeType || c.mime; if (webm && !/webm/.test(c.mime)) c.mime = 'video/webm'; c.name = 'baseline-' + stamp(new Date(c.startMs)) + '_bl' + c.startMs + '.' + (webm ? 'webm' : 'mp4'); await sink.open(c.name); c.opened = true; await writeSide(c); }
       c.bytes += buf.byteLength; await sink.append(buf, true); }).catch(err => { if (c.failed) return; c.failed = true; console.error(err); toast(t('writeErr', { e: err.message }), 8000); try { rec.stop(); } catch (e) {} }); };
   c.n = 0; c.done = new Promise(res => { rec.onstop = ev => { c.stopMs = Date.now(); res(); }; });
   rec.start(1000); setUI(true); wakeOn(); S.timer = setInterval(tick, 500); tick();
   S.spaceT = setInterval(async () => { if (sink.kind !== 'opfs') return; const f = await refreshSpace(); if (f != null && f < 400e6) { toast(t('full'), 8000); stopRec(); } }, 20000); refreshSpace(); }
-async function stopRec() { const c = S.cur; if (!c || c.stopping) return; c.stopping = true; clearInterval(S.timer); clearInterval(S.spaceT); try { if (c.rec.state !== 'inactive') c.rec.stop(); } catch (e) {} await c.done; await S.chain;
+async function stopRec() { const c = S.cur; if (!c || c.stopping) return; c.stopping = true; if (live) live.stop(); clearInterval(S.timer); clearInterval(S.spaceT); try { if (c.rec.state !== 'inactive') c.rec.stop(); } catch (e) {} await c.done; await S.chain;
   c.durationMs = c.startMs ? c.stopMs - c.startMs : null; if (c.opened) { try { const d = await c.sink.finalize(c.startMs); if (d) c.durationMs = Math.round(d * 1000); } catch (e) { console.warn('finalize', e); } mergeWatch(c); await writeSide(c); await c.sink.close().catch(e => console.warn(e)); }
   setUI(false); wakeOff(); S.cur = null; S.last = c; toast(c.sink.kind === 'dir' ? t('savedFolder', { n: c.sink.name }) : t('savedLocal'), 5000); refreshSpace(); }
 function tick() { const c = S.cur; const ms = c && c.startMs ? Date.now() - c.startMs : 0; $('clock').textContent = fmtDur(ms); $('dclock').textContent = fmtDur(ms); }
@@ -183,11 +194,26 @@ function onMotion(e) { const g = e.accelerationIncludingGravity; if (!g || g.x =
 async function setLevel(on) { if (on && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') { try { if (await DeviceMotionEvent.requestPermission() !== 'granted') { toast(t('levelPerm')); on = false; } } catch (e) { toast(t('levelPerm')); on = false; } }
   levelOn = on; $('level').hidden = !on; removeEventListener('devicemotion', onMotion); if (on) addEventListener('devicemotion', onMotion); return on; }
 
+// ---------- live mode
+let live = null, liveStat = null;
+function drawCourt(c) { const g = $('found'); g.innerHTML = ''; $('guide').style.display = !cfg.guide || c ? 'none' : ''; /* the real court replaces the outline */ if (!c) return; for (const l of c.lines) { const e = document.createElementNS('http://www.w3.org/2000/svg', 'line'); for (const k of ['x1', 'y1', 'x2', 'y2']) e.setAttribute(k, l[k].toFixed(2)); g.appendChild(e); } }
+async function liveCourt() { if (!live) live = createLive(pv, { onStatus: st => { liveStat = st; info(); }, onRally }); $('liveMsg').textContent = t('liveLooking'); $('liveFind').disabled = true;
+  try { const c = await live.findCourt(); drawCourt(c); $('liveMsg').textContent = c ? t('liveFound', { n: c.n }) : t('liveNone'); return !!c; } catch (e) { console.warn(e); $('liveMsg').textContent = t('liveNone'); return false; } finally { $('liveFind').disabled = false; } }
+function pathSvg(r) { const g = $('rallyPath'), D = 5.485, L = 23.77; g.innerHTML = `<rect class="c" x="${-D}" y="0" width="${2 * D}" height="${L}"/><line class="n" x1="${-D - .5}" y1="${L / 2}" x2="${D + .5}" y2="${L / 2}"/>`;
+  const p = r.last && r.last.path; if (!p || p.length < 2) return; const y = v => L - v; const pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); pl.setAttribute('class', 'p'); pl.setAttribute('points', p.map(q => q[0].toFixed(2) + ',' + y(q[1]).toFixed(2)).join(' ')); g.appendChild(pl);
+  const e = p[p.length - 1], c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('class', 'l'); c.setAttribute('cx', e[0].toFixed(2)); c.setAttribute('cy', y(e[1]).toFixed(2)); c.setAttribute('r', '.6'); g.appendChild(c); }
+let rallyT = 0;
+function onRally(r) { const c = S.cur; if (c) { (c.live || (c.live = [])).push(r); writeSideSoon(); }
+  const parts = []; if (r.winner === true) parts.push(t(r.by === 'me' ? 'winMe' : 'winOpp')); else if (r.winner === false) parts.push(t(r.by === 'me' ? 'errMe' : 'errOpp'));
+  if (r.last) { let s = t('lastBall', { v: r.last.speedKmh }); if (r.last.spin) s += ' ' + t('spin_' + r.last.spin); if (r.last.rpm) s += ' ' + Math.abs(r.last.rpm) + ' rpm'; if (r.last.result) s += ', ' + t('res_' + r.last.result); parts.push(s); }
+  $('rallyH').textContent = (r.serve && r.shots <= 1 ? t('serveH') : t('rallyH', { n: r.shots })); $('rallyL').textContent = parts.join(' · '); pathSvg(r); $('rally').hidden = false; clearTimeout(rallyT); rallyT = setTimeout(() => { $('rally').hidden = true; }, 9000);
+  import('./live.js').then(m => m && typeof m.publishLive === 'function' && m.publishLive(r, c ? c.startMs : null)).catch(() => {}); /* to the watch, when the watch link is set up (live.js) */ }
+
 // ---------- settings sheet
 function destText() { const ok = canPick(); $('destExtD').textContent = ok ? t('destExtOk') : t('destExtNo'); $('destPickL').classList.toggle('off', !ok); $('destPickL').querySelector('input').disabled = !ok; const f = $('destFolder'); f.textContent = ''; if (ok && S.dirHandle) f.textContent = t('folderIs', { n: S.dirHandle.name }); }
 async function folderHandle(ask) { let dh = S.dirHandle || await idb(false); if (dh && dh.queryPermission) { let p = await dh.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) try { p = await dh.requestPermission({ mode: 'readwrite' }); } catch (e) {} if (p !== 'granted') dh = ask ? null : dh; }
   if (!dh && ask) { try { dh = await window.showDirectoryPicker({ id: 'baseline-rec', mode: 'readwrite', startIn: 'videos' }); await idb(true, dh); } catch (e) { return null; } } S.dirHandle = dh || null; destText(); return dh; }
-$('setBtn').onclick = () => { $('set').hidden = false; destText(); };
+$('setBtn').onclick = () => { $('set').hidden = false; destText(); if (cfg.live) watchLink(); };
 $('setClose').onclick = () => { $('set').hidden = true; };
 $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').hidden = true; });
 const reopen = async () => { saveCfg(); try { await openCam(); } catch (e) { toast(t('camFail', { e: e.message }), 6000); } };
@@ -196,9 +222,16 @@ $('res').onchange = e => { cfg.res = e.target.value; reopen(); };
 $('fps').onchange = e => { cfg.fps = e.target.value; reopen(); };
 $('q').onchange = e => { cfg.q = e.target.value; saveCfg(); info(); };
 document.querySelectorAll('input[name=dest]').forEach(r => { r.checked = r.value === cfg.dest; r.onchange = async () => { cfg.dest = r.value; saveCfg(); if (r.value === 'pick') { const dh = await folderHandle(true); if (!dh) { cfg.dest = 'local'; document.querySelector('input[name=dest][value=local]').checked = true; saveCfg(); } } }; });
-$('optGuide').checked = cfg.guide; $('guide').hidden = !cfg.guide; $('optGuide').onchange = e => { cfg.guide = e.target.checked; $('guide').hidden = !cfg.guide; saveCfg(); };
+$('optGuide').checked = cfg.guide; $('guide').style.display = cfg.guide ? '' : 'none'; $('optGuide').onchange = e => { cfg.guide = e.target.checked; $('guide').style.display = cfg.guide && !$('found').children.length ? '' : 'none'; saveCfg(); };
 $('optLevel').checked = cfg.level; $('optLevel').onchange = async e => { cfg.level = await setLevel(e.target.checked); e.target.checked = cfg.level; saveCfg(); };
 $('optPts').checked = cfg.pts; $('optPts').onchange = e => { cfg.pts = e.target.checked; saveCfg(); $('pts').hidden = !(S.cur && cfg.pts); };
+$('optLive').checked = cfg.live; $('liveBox').hidden = !cfg.live; $('liveMode').value = cfg.liveMode;
+$('optLive').onchange = async e => { cfg.live = e.target.checked; $('liveBox').hidden = !cfg.live; saveCfg(); if (cfg.live) watchLink(); if (cfg.live && S.stream) await liveCourt(); if (!cfg.live) drawCourt(null); };
+$('liveMode').onchange = e => { cfg.liveMode = e.target.value; saveCfg(); };
+$('liveFind').onclick = () => liveCourt();
+// the watch link: a key to paste into the Zepp app, and the Google sign-in the results are published under (live.js, cloud.js)
+let cloudOn = false; async function watchLink() { const host = $('liveKey'); try { const L = await import('./live.js'), C = await import('./cloud.js'); const draw = () => { L.liveKeyUI(host); $('liveSignIn').hidden = !!C.currentUser() || !C.cloudConfigured(); };
+    if (!cloudOn && C.cloudConfigured()) { cloudOn = true; $('liveSignIn').onclick = () => C.signIn().catch(e => toast(e.message, 5000)); await C.initCloud(draw); } draw(); } catch (e) { console.warn('watch link', e); } }
 $('optLock').checked = cfg.lock; $('optLock').onchange = e => { cfg.lock = e.target.checked; saveCfg(); lock(cfg.lock); };
 
 // ---------- recordings kept in this browser

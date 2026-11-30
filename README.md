@@ -30,6 +30,7 @@ A recording page for any phone browser (Safari on iPhone, Chrome on Android), al
 - Each recording gets a time file `<video>.baseline.json` (`format: "baseline-rec"`, `startMs` in epoch ms, `marks`), and the start time is also in the file name (`_bl<startMs>`) and in the MP4 header, so marks from a watch can be lined up with the video later.
 - From the recordings list: save to Files (iCloud, or an SSD plugged into the phone), download, or open straight in the analysis (`index.html?rec=<name>`).
 - Writing straight into a folder (SSD) works only where the browser allows it (Chrome/Edge on a computer); phones save to the SSD at the end through the share sheet.
+- **Live (experimental)**: while recording, the camera pictures also go through the ball detector (`js/rec-live-det.js`) and, every second, the shot fit on the last 9 s (`js/rec-live-an.js`), with the court found by itself before recording. Each finished rally is summed up on screen (balls, winner or error, speed, spin and path of the last ball), kept in the time file (`live`), and sent to the watch through `js/live.js` when signed in. On a 30 fps synthetic rally it reported the same shots as the sliding-window fit in Node (6 of the whole-video fit's 7), about 3 s after each shot. Phone speed not measured yet.
 
 ## How it works
 

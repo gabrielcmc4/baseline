@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Baseline — gravador</title>
 <meta name="description" content="Record a tennis session for Baseline: resolution, frame rate, highlights and a time file to line up watch marks.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com; worker-src 'self'; connect-src 'self' https://www.gstatic.com https://*.googleapis.com; frame-src https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#2B1D15">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,6 +27,7 @@
     <line x1="27" y1="44" x2="73" y2="44" class="net"/>
     <text x="50" y="96" data-i18n="guideNear"></text><text x="50" y="26" data-i18n="guideFar"></text>
   </svg>
+  <svg class="found" id="found" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
   <div class="level" id="level" hidden><i id="levelBar"></i><span id="levelTxt"></span></div>
   <p class="rotate" id="rotate" data-i18n="rotate" hidden></p>
   <div class="flash" id="flash"></div>
@@ -52,6 +53,7 @@
   <button class="rbtn" id="undo"><small data-i18n="undo"></small></button>
 </div>
 <p class="toast" id="toast" role="status" aria-live="polite"></p>
+<div class="rally" id="rally" hidden aria-live="polite"><svg id="rallyPath" viewBox="-7 -1 14 26" aria-hidden="true"></svg><div><b id="rallyH"></b><span id="rallyL"></span></div></div>
 
 <section class="sheet" id="set" hidden aria-labelledby="setH">
   <div class="sheet-in">
@@ -70,6 +72,14 @@
       <label class="switch"><input type="checkbox" id="optGuide" checked><span class="track" aria-hidden="true"></span><span><b data-i18n="optGuide"></b><i data-i18n="optGuideD"></i></span></label>
       <label class="switch"><input type="checkbox" id="optLevel"><span class="track" aria-hidden="true"></span><span><b data-i18n="optLevel"></b><i data-i18n="optLevelD"></i></span></label>
       <label class="switch"><input type="checkbox" id="optPts"><span class="track" aria-hidden="true"></span><span><b data-i18n="optPts"></b><i data-i18n="optPtsD"></i></span></label>
+      <label class="switch"><input type="checkbox" id="optLive"><span class="track" aria-hidden="true"></span><span><b data-i18n="optLive"></b><i data-i18n="optLiveD"></i></span></label>
+      <div class="livebox" id="liveBox" hidden>
+        <label class="field"><span data-i18n="liveMode"></span><select id="liveMode"><option value="match" data-i18n="modeMatch"></option><option value="coach" data-i18n="modeCoach"></option></select></label>
+        <p class="hint" id="liveMsg"></p>
+        <button class="btn" id="liveFind" data-i18n="liveFind"></button>
+        <div id="liveKey"></div>
+        <button class="btn" id="liveSignIn" data-i18n="liveSignIn" hidden></button>
+      </div>
       <label class="switch" id="optLockL" hidden><input type="checkbox" id="optLock"><span class="track" aria-hidden="true"></span><span><b data-i18n="optLock"></b><i data-i18n="optLockD"></i></span></label>
     </div>
     <p class="hint" id="caps"></p>
