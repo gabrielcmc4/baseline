@@ -13,10 +13,18 @@ jobs:
       - name: Build for the simulator (no signing)
         run: |
           cd ios
-          xcodebuild -project BaselineRec.xcodeproj -scheme BaselineRec -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build | tail -n 80
-          exit ${PIPESTATUS[0]}
+          set +e
+          xcodebuild -project BaselineRec.xcodeproj -scheme BaselineRec -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          code=$?
+          grep -E "error:|warning:" -A4 build.log | grep -v "Sendable" | head -200
+          tail -n 15 build.log
+          exit $code
       - name: Build for a device (no signing)
         run: |
           cd ios
-          xcodebuild -project BaselineRec.xcodeproj -scheme BaselineRec -sdk iphoneos -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build | tail -n 40
-          exit ${PIPESTATUS[0]}
+          set +e
+          xcodebuild -project BaselineRec.xcodeproj -scheme BaselineRec -sdk iphoneos -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build > build2.log 2>&1
+          code=$?
+          grep -E "error:" -A4 build2.log | head -100
+          tail -n 15 build2.log
+          exit $code
