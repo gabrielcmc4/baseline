@@ -12,7 +12,7 @@ AppSideService(BaseSideService({
   onInit() {}, onRun() {}, onDestroy() {},
   onRequest(req, res) {
     if (req.method === 'marks') { const p = req.params || {}; if (typeof p.code !== 'string' || !/^B1\.[a-z]\.[0-9a-z.]+$/.test(p.code)) { res(null, { ok: false }); return; }
-      const list = getList().filter(s => s.id !== p.id); list.push({ id: p.id, code: p.code, hl: p.hl | 0, pts: p.pts | 0, closed: !!p.closed, at: Date.now() }); st().setItem('sessions', JSON.stringify(list.slice(-KEEP))); res(null, { ok: true }); return; }
+      const list = getList().filter(s => s.id !== p.id); list.push({ id: p.id, code: p.code, hl: p.hl | 0, pts: p.pts | 0, closed: !!p.closed, at: Date.now() }); st().setItem('sessions', JSON.stringify(list.slice(-KEEP))); st().setItem('lang', p.pt ? 'pt' : 'en'); res(null, { ok: true }); return; }
     if (req.method === 'live') { live(req.params && req.params.t).then(rally => res(null, { rally }), () => res(null, { rally: null })); return; }
     res(null, { ok: false });
   },

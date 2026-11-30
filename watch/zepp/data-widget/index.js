@@ -10,6 +10,8 @@ import { encode, points, highlights } from '../common/marks';
 import * as store from '../common/store';
 import { t } from '../common/i18n';
 import { Vibrator } from '@zos/sensor';
+import { getLanguage } from '@zos/settings';
+const PT = (() => { try { const l = getLanguage(); return l === 15 || l === 20; } catch (e) { return false; } })(); // pt-PT, pt-BR: the Zepp phone app's settings page follows the watch's language
 
 const C = { bg: 0x1a110c, ball: 0xcbe33a, ballDown: 0x9fb52a, espresso: 0x2b1d15, white: 0xffffff, sand: 0xbfae9e, card: 0x3a2a20, cardDown: 0x56402f, bad: 0xe0806a };
 const buzz = () => { try { if (Vibrator) { const v = new Vibrator(); v.start(); } } catch (e) {} };
@@ -41,7 +43,7 @@ DataWidget(BasePage({
     W.head.setProperty(prop.MORE, { text: n ? '★ ' + n : 'BASELINE' }); W.score.setProperty(prop.MORE, { text: fmt(s) }); W.sync.setProperty(prop.MORE, { text: s.sent >= s.marks.length ? '✓' : '…' }); },
   // the whole session goes to the phone each time (it is small); the Zepp app keeps it for the "Open in Baseline" link
   send(s0) { const s = s0 || this.state.s; if (!s) return; const n = s.marks.length;
-    try { this.request({ method: 'marks', params: { id: s.id, code: encode(s), hl: highlights(s), pts: points(s).length, closed: !!s.closed } }, { timeout: 8000 })
+    try { this.request({ method: 'marks', params: { id: s.id, code: encode(s), hl: highlights(s), pts: points(s).length, closed: !!s.closed, pt: PT } }, { timeout: 8000 })
       .then(r => { if (r && r.ok) { store.markSent(s.id, n); if (this.state.s && this.state.s.id === s.id) { this.state.s.sent = n; this.refresh(); } } }).catch(() => {}); } catch (e) {} },
   askLive(tMs) { try { this.request({ method: 'live', params: { t: tMs } }, { timeout: 30000 }).then(r => { if (r && r.rally) this.showFeedback(r.rally); }).catch(() => {}); } catch (e) {} },
   showFeedback(r) { const W = this.state.w, lines = [];

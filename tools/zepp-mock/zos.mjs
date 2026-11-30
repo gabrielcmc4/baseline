@@ -7,3 +7,4 @@ export const px = v => v;
 export class LocalStorage { getItem(k) { return Z.store.has(k) ? Z.store.get(k) : undefined; } setItem(k, v) { Z.store.set(k, v); } removeItem(k) { Z.store.delete(k); } clear() { Z.store.clear(); } }
 export class Vibrator { start() { Z.vibrations++; } stop() {} setMode() {} }
 export const getText = k => Z.lang[k] || k;
+export const getLanguage = () => (globalThis.__zos.langCode ?? 2);
