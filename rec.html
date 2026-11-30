@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baseline — gravador</title>
+<meta name="description" content="Record a tennis session for Baseline: resolution, frame rate, highlights and a time file to line up watch marks.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2B1D15">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Baseline Rec">
+<link rel="manifest" href="rec.webmanifest">
+<link rel="apple-touch-icon" href="img/rec-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232B1D15'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23CBE33A'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/rec.css">
+</head>
+<body class="rec">
+<div class="cam" id="cam">
+  <video id="pv" playsinline muted autoplay></video>
+  <svg class="guide" id="guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <polygon points="6,90 94,90 66,30 34,30" class="court"/>
+    <line x1="18" y1="72" x2="82" y2="72" class="svc"/><line x1="50" y1="72" x2="50" y2="44" class="svc"/>
+    <line x1="27" y1="44" x2="73" y2="44" class="net"/>
+    <text x="50" y="96" data-i18n="guideNear"></text><text x="50" y="26" data-i18n="guideFar"></text>
+  </svg>
+  <div class="level" id="level" hidden><i id="levelBar"></i><span id="levelTxt"></span></div>
+  <p class="rotate" id="rotate" data-i18n="rotate" hidden></p>
+  <div class="flash" id="flash"></div>
+</div>
+
+<header class="rtop">
+  <a class="mark" href="./" aria-label="Baseline"><span class="ball" aria-hidden="true"></span>Baseline</a>
+  <span class="recdot" id="recdot" hidden></span><span class="clock" id="clock">0:00</span>
+  <span class="info" id="info"></span>
+  <div class="lang" role="group" aria-label="Idioma / Language"><button data-lang="pt">PT</button><button data-lang="en">EN</button></div>
+</header>
+
+<div class="ctrl" id="ctrl">
+  <button class="rbtn" id="libBtn" data-i18n-aria="library"><span class="ic">▤</span><small data-i18n="library"></small></button>
+  <button class="rbtn" id="setBtn" data-i18n-aria="settings"><span class="ic">⚙</span><small data-i18n="settings"></small></button>
+  <button class="shutter" id="go" aria-label="Gravar"><i></i></button>
+  <button class="rbtn hl" id="hl" hidden><span class="ic">★</span><small data-i18n="highlight"></small><b id="hlN">0</b></button>
+  <button class="rbtn" id="dim" hidden><span class="ic">◐</span><small data-i18n="dim"></small></button>
+</div>
+<div class="pts" id="pts" hidden>
+  <button class="rbtn" id="ptMe"><small data-i18n="ptMe"></small><b id="ptMeN">0</b></button>
+  <button class="rbtn" id="ptOpp"><small data-i18n="ptOpp"></small><b id="ptOppN">0</b></button>
+  <button class="rbtn" id="undo"><small data-i18n="undo"></small></button>
+</div>
+<p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+<section class="sheet" id="set" hidden aria-labelledby="setH">
+  <div class="sheet-in">
+    <div class="sheet-h"><h2 id="setH" data-i18n="settings"></h2><button class="btn" id="setClose" data-i18n="close"></button></div>
+    <label class="field"><span data-i18n="lens"></span><select id="lens"></select></label>
+    <label class="field"><span data-i18n="res"></span><select id="res"></select></label>
+    <label class="field"><span data-i18n="fps"></span><select id="fps"></select></label>
+    <label class="field"><span data-i18n="quality"></span><select id="q">
+      <option value="0.08" data-i18n="qNormal"></option><option value="0.14" data-i18n="qHigh"></option><option value="0.22" data-i18n="qMax"></option></select></label>
+    <fieldset class="field"><legend data-i18n="dest"></legend>
+      <label class="opt"><input type="radio" name="dest" value="local" checked><span><b data-i18n="destLocal"></b><i data-i18n="destLocalD"></i></span></label>
+      <label class="opt" id="destPickL"><input type="radio" name="dest" value="pick"><span><b data-i18n="destExt"></b><i id="destExtD"></i></span></label>
+      <p class="hint" id="destFolder"></p>
+    </fieldset>
+    <div class="extras">
+      <label class="switch"><input type="checkbox" id="optGuide" checked><span class="track" aria-hidden="true"></span><span><b data-i18n="optGuide"></b><i data-i18n="optGuideD"></i></span></label>
+      <label class="switch"><input type="checkbox" id="optLevel"><span class="track" aria-hidden="true"></span><span><b data-i18n="optLevel"></b><i data-i18n="optLevelD"></i></span></label>
+      <label class="switch"><input type="checkbox" id="optPts"><span class="track" aria-hidden="true"></span><span><b data-i18n="optPts"></b><i data-i18n="optPtsD"></i></span></label>
+      <label class="switch" id="optLockL" hidden><input type="checkbox" id="optLock"><span class="track" aria-hidden="true"></span><span><b data-i18n="optLock"></b><i data-i18n="optLockD"></i></span></label>
+    </div>
+    <p class="hint" id="caps"></p>
+    <details class="tips"><summary data-i18n="tipsTitle"></summary><ul data-i18n-list="tips"></ul></details>
+  </div>
+</section>
+
+<section class="sheet" id="lib" hidden aria-labelledby="libH">
+  <div class="sheet-in">
+    <div class="sheet-h"><h2 id="libH" data-i18n="library"></h2><button class="btn" id="libClose" data-i18n="close"></button></div>
+    <p class="hint" id="libHint" data-i18n="libHint"></p>
+    <ul class="recs" id="recs"></ul>
+    <p class="hint" id="space"></p>
+  </div>
+</section>
+
+<div class="dimmer" id="dimmer" hidden>
+  <span class="clock" id="dclock">0:00</span>
+  <button class="rbtn hl big" id="hl2"><span class="ic">★</span><small data-i18n="highlight"></small></button>
+  <small data-i18n="dimBack"></small>
+</div>
+
+<div class="start" id="start">
+  <div class="start-in">
+    <h1 data-i18n="startTitle"></h1>
+    <p data-i18n="startSub"></p>
+    <button class="btn primary" id="startBtn" data-i18n="startBtn"></button>
+    <p class="err" id="startErr" hidden></p>
+    <p class="hint"><a href="./" data-i18n="toApp"></a></p>
+  </div>
+</div>
+<script type="module" src="js/rec.js"></script>
+</body>
+</html>

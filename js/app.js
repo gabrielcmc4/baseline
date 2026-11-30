@@ -22,6 +22,8 @@ function refreshDynamic() { drawMini(); if (S.shots.length && !$('s4').hidden) r
 $('pick').onclick = () => $('file').click(); $('file').onchange = e => e.target.files[0] && openFile(e.target.files[0]);
 const drop = $('drop'); ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); })); ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => e.dataTransfer.files[0] && openFile(e.dataTransfer.files[0]));
+// a video made with the recorder page (rec.html) is opened straight from this site's storage: ?rec=<file name>
+{ const m = location.search.match(/[?&]rec=([^&]+)/); if (m) (async () => { try { const n = decodeURIComponent(m[1]); if (!/^[\w.-]+$/.test(n)) return; const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('rec'); openFile(await (await d.getFileHandle(n)).getFile()); } catch (e) { console.warn('recording not found', e); } })(); }
 // breadcrumbs kept in this browser only, so that after a tab crash it is possible to see how far the app got
 try { const c = localStorage.getItem('baseline.crumbs'); if (c) localStorage.setItem('baseline.crumbsPrev', c); localStorage.removeItem('baseline.crumbs'); } catch (e) {}
 function crumb(m) { try { const a = JSON.parse(localStorage.getItem('baseline.crumbs') || '[]'); a.push(new Date().toISOString().slice(11, 19) + ' ' + m + (performance.memory ? ' mem ' + Math.round(performance.memory.usedJSHeapSize / 1e6) : '')); localStorage.setItem('baseline.crumbs', JSON.stringify(a.slice(-60))); } catch (e) {} }

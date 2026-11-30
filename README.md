@@ -19,6 +19,18 @@ For every shot of the player nearest the camera it reports speed, height over th
 - Landscape, whole court in frame.
 - 60 fps or more. 30 fps works, but spin gets imprecise.
 
+## Recorder (`rec.html`)
+
+A recording page for any phone browser (Safari on iPhone, Chrome on Android), also installable to the home screen.
+
+- Lens, resolution and frame rate from what the camera actually offers; bitrate in three steps; sound recorded raw (no voice processing), because the racket's crack is read from it.
+- Court guide, level, "dim" screen to save battery while recording, wake lock.
+- Big highlight button (also Enter/space from a Bluetooth remote) and optional point buttons (my point / their point).
+- The video is written to the site's private storage second by second (`js/rec-worker.js`), so long sessions do not sit in memory and a crash keeps everything up to the last second. At the end the browser's fragmented MP4 is turned into an ordinary MP4 in place (`js/fmp4.js`: new sample tables appended, old headers renamed `free`, no copy).
+- Each recording gets a time file `<video>.baseline.json` (`format: "baseline-rec"`, `startMs` in epoch ms, `marks`), and the start time is also in the file name (`_bl<startMs>`) and in the MP4 header, so marks from a watch can be lined up with the video later.
+- From the recordings list: save to Files (iCloud, or an SSD plugged into the phone), download, or open straight in the analysis (`index.html?rec=<name>`).
+- Writing straight into a folder (SSD) works only where the browser allows it (Chrome/Edge on a computer); phones save to the SSD at the end through the share sheet.
+
 ## How it works
 
 | Step | File | Method |
