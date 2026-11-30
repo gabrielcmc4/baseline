@@ -22,3 +22,12 @@ cd ios && xcodegen generate && open BaselineRec.xcodeproj
 GitHub Actions (`.github/workflows/ios.yml`) builds it unsigned on every change, so the code is checked without a Mac.
 
 To install on a phone you need either a Mac with Xcode (free Apple ID: the app runs 7 days, then must be reinstalled) or an Apple Developer Program account (US$ 99/year) for TestFlight, which can be fed from GitHub Actions without a Mac.
+
+## TestFlight without a Mac
+
+`.github/workflows/ios-testflight.yml` archives, signs (cloud-managed signing from an App Store Connect API key) and uploads to TestFlight. Needed once:
+
+1. Apple Developer Program membership (US$ 99/year).
+2. In App Store Connect, a new app with bundle id `app.baseline.rec` (name e.g. "Baseline Rec").
+3. An App Store Connect API key (role App Manager) and four repository secrets: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.
+4. Actions > "iOS recorder to TestFlight" > Run workflow. The build shows up in the TestFlight app on the iPhone after Apple's processing (minutes).

@@ -1,0 +1,43 @@
+name: iOS recorder to TestFlight
+# Runs by hand (Actions > iOS recorder to TestFlight > Run workflow) once these repository secrets exist:
+#   APPLE_TEAM_ID              10-character team id (developer.apple.com > Membership)
+#   ASC_KEY_ID, ASC_ISSUER_ID  App Store Connect API key (Users and Access > Integrations > App Store Connect API, role App Manager)
+#   ASC_KEY_P8                 the .p8 key file's text
+# Signing certificates and profiles are made by Xcode itself from the API key (cloud-managed signing): no Mac needed.
+on:
+  workflow_dispatch:
+jobs:
+  testflight:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env: { T: '${{ secrets.APPLE_TEAM_ID }}', K: '${{ secrets.ASC_KEY_ID }}', I: '${{ secrets.ASC_ISSUER_ID }}', P: '${{ secrets.ASC_KEY_P8 }}' }
+        run: |
+          for v in T K I P; do if [ -z "${!v}" ]; then echo "Missing secret (see the top of this file)"; exit 1; fi; done
+      - name: Generate Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Archive and upload
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          cd ios
+          printf '%s' "$KEY_P8" > "$RUNNER_TEMP/key.p8"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/key.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER"
+          xcodebuild -project BaselineRec.xcodeproj -scheme BaselineRec -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/BaselineRec.xcarchive" DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="${{ github.run_number }}" $AUTH archive | tail -n 30
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/BaselineRec.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" $AUTH | tail -n 30
+          rm -f "$RUNNER_TEMP/key.p8"
