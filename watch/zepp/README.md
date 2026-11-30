@@ -36,7 +36,7 @@ zeus preview          # signs in with a Zepp developer account and shows a QR co
 On the phone: Zepp app > Profile > Settings > About > tap the Zepp icon 7 times to turn on Developer Mode, then Profile > the watch >
 Developer Mode > Scan, and scan the QR code. On the watch, start a Tennis workout, open its data pages editor and add **Baseline**.
 
-`appId` 1000001 is a placeholder: the store needs the id given by the Zepp developer console.
+`appId` 1139128 is registered in the Zepp developer console (account of the project owner).
 
 ## Tests
 
