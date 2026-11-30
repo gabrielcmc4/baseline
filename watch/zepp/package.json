@@ -1,0 +1,1 @@
+{ "name": "baseline-marks-zepp", "version": "1.0.0", "private": true, "description": "Baseline marks: highlight and point buttons inside the Zepp OS workout", "devDependencies": { "@zeppos/device-types": "^3.0.0", "@zeppos/zml": "^0.0.25" } }

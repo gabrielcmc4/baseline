@@ -1,0 +1,39 @@
+msgid "highlight"
+msgstr "HIGHLIGHT"
+
+msgid "me"
+msgstr "ME"
+
+msgid "opp"
+msgstr "OPP"
+
+msgid "deuce"
+msgstr "deuce"
+
+msgid "adIn"
+msgstr "AD-IN"
+
+msgid "adOut"
+msgstr "AD-OUT"
+
+msgid "serve"
+msgstr "Serve"
+
+msgid "rally"
+msgstr "Rally: {n} balls"
+
+msgid "winner"
+msgstr "Winner!"
+
+msgid "res_in"
+msgstr "In"
+
+msgid "res_net"
+msgstr "Net"
+
+msgid "res_long"
+msgstr "Long"
+
+msgid "res_wide"
+msgstr "Wide"
+

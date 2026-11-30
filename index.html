@@ -40,7 +40,7 @@
   <div class="drop" id="drop">
     <button class="btn primary" id="pick" data-i18n="chooseVideo"></button>
     <span class="hint" data-i18n="dropHint"></span>
-    <input type="file" id="file" accept="video/*" hidden>
+    <input type="file" id="file" accept="video/*,.json,application/json" multiple hidden>
   </div>
   <p class="demoline"><span data-i18n="demoAsk"></span> <button class="btn" id="demoBtn" data-i18n="demoBtn"></button></p>
   <p class="demoline"><span data-i18n="recAsk"></span> <a class="btn" href="rec.html" data-i18n="recBtn"></a></p>
@@ -106,6 +106,7 @@
       <div class="panel sel" id="sel"></div>
     </div>
   </div>
+  <div class="panel tech" id="hlPanel" hidden><h2 id="hlTitle"></h2><p class="help" id="hlIntro"></p><div id="hl"></div></div>
   <div class="panel tech" id="rallyPanel" hidden><h2 id="rallyTitle"></h2><p class="help" id="rallyIntro"></p><div id="rally"></div></div>
   <div class="panel tech" id="techPanel" hidden><h2 id="techTitle"></h2><p class="help" id="techIntro"></p><div id="tech"></div></div>
   <div class="panel" id="listPanel"><h2 data-i18n="shotList"></h2>

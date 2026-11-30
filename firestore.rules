@@ -12,6 +12,23 @@ service cloud.firestore {
         && request.resource.data.shots is list && request.resource.data.shots.size() <= 3000
         && request.resource.data.thumb is string && request.resource.data.thumb.size() <= 150000;
     }
+    // Marks from a watch or the recorder (times of highlights and points), kept per user so a link opened on the phone reaches the computer.
+    match /users/{uid}/marks/{mid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid && mid.size() <= 40
+        && request.resource.data.keys().hasOnly(['format', 'v', 'source', 'device', 'marks'])
+        && request.resource.data.format == 'baseline-marks' && request.resource.data.marks is list && request.resource.data.marks.size() <= 5000;
+    }
+    // The last rally the recorder saw, read by the Zepp phone app during play. Readable by whoever holds the long random key (no listing),
+    // written only by the signed-in owner named inside it.
+    match /live/{key} {
+      allow get: if key.size() >= 16 && key.size() <= 64;
+      allow create: if request.auth != null && key.size() >= 16 && key.size() <= 64 && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['v', 'uid', 'updatedMs', 'recStartMs', 'rally']);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['v', 'uid', 'updatedMs', 'recStartMs', 'rally']);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

@@ -216,3 +216,9 @@ label.check{display:flex;align-items:flex-start;gap:.5rem;font-size:.93rem;color
 
 .tech .rrow{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.35rem 0;border-bottom:1px solid var(--line, #e6ddd0)}.tech .rrow .btn{padding:.2rem .8rem;font-size:.85rem}
 .tech .rclip video{display:block;width:100%;max-width:720px;margin-top:.6rem;border-radius:8px}
+/* watch highlights */
+.hlgot{position:sticky;top:0;z-index:20;display:flex;gap:.75rem;align-items:center;justify-content:center;flex-wrap:wrap;background:var(--espresso);color:#fff;padding:.6rem 1rem;font-size:.95rem}
+.hllist{margin:.5rem 0;padding-left:1.2rem}.hllist li{margin:.35rem 0}.hllist .btn{margin-left:.4rem;padding:.2rem .7rem}
+.nudge{margin-left:.5rem;white-space:nowrap}.nudge .btn{padding:.1rem .4rem}
+.hlpaste summary{cursor:pointer;color:var(--saddle)}.hlpaste .row{margin-top:.5rem;gap:.5rem;flex-wrap:wrap}.hlpaste input{flex:1;min-width:12rem;padding:.4rem;border:1px solid var(--sand);border-radius:4px}
+.livekey{font-size:1rem;padding:.3rem .5rem;background:var(--sand);border-radius:4px;word-break:break-all}

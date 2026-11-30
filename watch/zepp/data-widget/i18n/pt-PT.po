@@ -1,0 +1,39 @@
+msgid "highlight"
+msgstr "DESTAQUE"
+
+msgid "me"
+msgstr "EU"
+
+msgid "opp"
+msgstr "ADV"
+
+msgid "deuce"
+msgstr "iguais"
+
+msgid "adIn"
+msgstr "VANT. EU"
+
+msgid "adOut"
+msgstr "VANT. ADV"
+
+msgid "serve"
+msgstr "Saque"
+
+msgid "rally"
+msgstr "Rali: {n} bolas"
+
+msgid "winner"
+msgstr "Winner!"
+
+msgid "res_in"
+msgstr "Dentro"
+
+msgid "res_net"
+msgstr "Rede"
+
+msgid "res_long"
+msgstr "Longa"
+
+msgid "res_wide"
+msgstr "Fora (lado)"
+
