@@ -42,6 +42,7 @@ const D = {
   savedFolder: ['Gravação salva na pasta {n}.', 'Recording saved in folder {n}.'],
   memWarn: ['Este navegador não tem armazenamento para gravações longas: o vídeo fica na memória. Grave no máximo uns 10 minutos.', 'This browser has no storage for long recordings: the video is kept in memory. Record about 10 minutes at most.'],
   noWake: ['Atenção: não consegui manter a tela acesa. Se a tela apagar, o iPhone para a câmera. Desligue o Modo Pouca Energia ou ponha Bloqueio Automático em Nunca.', 'Warning: could not keep the screen on. If the screen locks, the phone stops the camera. Turn off Low Power Mode or set Auto-Lock to Never.'],
+  flip: ['Virar', 'Flip'], camFront: ['Câmera frontal', 'Front camera'], camBack: ['Câmera traseira', 'Back camera'],
   hidden: ['A tela foi bloqueada ou você saiu do app: a câmera pode ter parado nesse trecho.', 'The screen was locked or you left the app: the camera may have stopped for that part.'],
   ended: ['A câmera parou (outro app usou a câmera?). A gravação foi salva até aqui.', 'The camera stopped (another app took it?). The recording was saved up to here.'],
   full: ['Espaço acabando: a gravação foi encerrada e salva.', 'Running out of space: the recording was stopped and saved.'],
@@ -74,7 +75,7 @@ const $ = id => document.getElementById(id);
 const pv = $('pv');
 const RES = { 480: [854, 480], 720: [1280, 720], 1080: [1920, 1080], 1440: [2560, 1440], 2160: [3840, 2160] };
 const S = { stream: null, track: null, caps: null, rec: null, cur: null, sink: null, opfs: null, dirHandle: null, wake: null, timer: null, lastHidden: 0, chain: Promise.resolve() };
-const cfg = Object.assign({ res: '1080', fps: '60', q: '0.14', dest: 'local', guide: true, level: false, pts: false, lock: false, lens: '', live: false, liveMode: 'match' }, (() => { try { return JSON.parse(localStorage.getItem('baseline.rec') || '{}'); } catch (e) { return {}; } })());
+const cfg = Object.assign({ res: '1080', fps: '60', q: '0.14', dest: 'local', guide: true, level: false, pts: false, lock: false, lens: '', facing: 'environment', live: false, liveMode: 'match' }, (() => { try { return JSON.parse(localStorage.getItem('baseline.rec') || '{}'); } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem('baseline.rec', JSON.stringify(cfg)); } catch (e) {} };
 window.__rec = S; // for tests
 Object.defineProperty(S, 'live', { get: () => live });
@@ -110,7 +111,7 @@ const canPick = () => typeof window.showDirectoryPicker === 'function';
 function pickMime() { const forced = new URLSearchParams(location.search).get('mime'); /* tests */ if (forced) return forced; const c = ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1.4d0033,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   for (const m of c) try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} return ''; }
 async function openCam() { if (S.stream) S.stream.getTracks().forEach(k => k.stop()); const [w, h] = RES[cfg.res] || RES[1080];
-  const v = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: +cfg.fps } }; if (cfg.lens) v.deviceId = { exact: cfg.lens }; else v.facingMode = { ideal: 'environment' };
+  const v = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: +cfg.fps } }; if (cfg.lens) v.deviceId = { exact: cfg.lens }; else v.facingMode = { ideal: cfg.facing === 'user' ? 'user' : 'environment' };
   const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }; // the racket's crack is read from the sound track: no voice processing
   let st; try { st = await navigator.mediaDevices.getUserMedia({ video: v, audio: a }); } catch (e) { if (cfg.lens && /Overconstrained|NotFound/.test(e.name)) { cfg.lens = ''; return openCam(); } try { st = await navigator.mediaDevices.getUserMedia({ video: v, audio: false }); } catch (e2) { throw e; } }
   S.stream = st; S.track = st.getVideoTracks()[0]; S.caps = S.track.getCapabilities ? S.track.getCapabilities() : null; pv.srcObject = st; try { await pv.play(); } catch (e) {}
@@ -170,7 +171,7 @@ async function playable(name, wallMs) { let url = null; const v = document.creat
     const d = v.duration; if (!isFinite(d) || d <= 0) return false; if (wallMs && Math.abs(d * 1000 - wallMs) > Math.max(5000, wallMs * 0.15)) return false;
     p = ev('seeked', 15000); v.currentTime = d * 0.9; const r2 = await p; return r2 !== 'error'; } catch (e) { console.warn('check', e); return true; } finally { v.removeAttribute('src'); try { v.load(); } catch (e) {} if (url) URL.revokeObjectURL(url); } }
 function tick() { const c = S.cur; const ms = c && c.startMs ? Date.now() - c.startMs : 0; $('clock').textContent = fmtDur(ms); $('dclock').textContent = fmtDur(ms); }
-function setUI(on) { $('go').classList.toggle('on', on); $('go').setAttribute('aria-label', on ? 'Stop' : 'Rec'); $('recdot').hidden = !on; $('hl').hidden = !on; $('dim').hidden = !on; $('pts').hidden = !(on && cfg.pts); $('setBtn').hidden = on; $('libBtn').hidden = on;
+function setUI(on) { $('go').classList.toggle('on', on); $('go').setAttribute('aria-label', on ? 'Stop' : 'Rec'); $('recdot').hidden = !on; $('hl').hidden = !on; $('dim').hidden = !on; $('pts').hidden = !(on && cfg.pts); $('setBtn').hidden = on; $('libBtn').hidden = on; $('flip').hidden = on;
   $('hlN').textContent = '0'; $('ptMeN').textContent = '0'; $('ptOppN').textContent = '0'; if (!on) { $('dimmer').hidden = true; $('clock').textContent = '0:00'; } info(); }
 $('go').onclick = async () => { const b = $('go'); b.disabled = true; try { if (S.cur) await stopRec(); else await startRec(); } finally { b.disabled = false; } };
 
@@ -228,6 +229,8 @@ $('setClose').onclick = () => { $('set').hidden = true; };
 $('set').addEventListener('click', e => { if (e.target === $('set')) $('set').hidden = true; });
 const reopen = async () => { saveCfg(); try { await openCam(); } catch (e) { toast(t('camFail', { e: e.message }), 6000); } };
 $('lens').onchange = e => { cfg.lens = e.target.value; reopen(); };
+// front / back in one tap (the front camera makes it easy to check the framing from the court)
+$('flip').onclick = async () => { const s = S.track ? S.track.getSettings() : {}; const now = s.facingMode || cfg.facing || 'environment'; cfg.facing = now === 'user' ? 'environment' : 'user'; cfg.lens = ''; saveCfg(); const b = $('flip'); b.disabled = true; try { await reopen(); } finally { b.disabled = false; } toast(t(cfg.facing === 'user' ? 'camFront' : 'camBack'), 1500); };
 $('res').onchange = e => { cfg.res = e.target.value; reopen(); };
 $('fps').onchange = e => { cfg.fps = e.target.value; reopen(); };
 $('q').onchange = e => { cfg.q = e.target.value; saveCfg(); info(); };
