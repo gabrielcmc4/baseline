@@ -62,8 +62,8 @@ export function moovTimes(v) { const top = boxes(v, 8, v.byteLength), out = { mv
   return out; }
 const localAsUtc = ms => { const d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()).getTime(); };
 // file (and an optional sidecar already parsed) → { startMs, how, sure, alt: [other start times worth trying] }
-export async function videoStart(file, sidecar) { const fromName = startFromName(file && file.name); if (fromName) return { startMs: fromName, how: 'name', sure: true, alt: [] };
-  if (sidecar && sidecar.startMs) return { ...sidecar, alt: [] };
+export async function videoStart(file, sidecar) { if (sidecar && sidecar.startMs) return { ...sidecar, alt: [] }; // the sidecar is the precise one (the iOS app stamps the name a moment before recording starts)
+  const fromName = startFromName(file && file.name); if (fromName) return { startMs: fromName, how: 'name', sure: true, alt: [] };
   let mt = null; try { const v = await findMoov(file); if (v) mt = moovTimes(v); } catch (e) { mt = null; }
   const dur = mt && mt.durationS ? mt.durationS * 1000 : 0;
   if (mt && mt.apple) return { startMs: mt.apple, how: 'apple', sure: true, alt: mt.mvhd && Math.abs(mt.mvhd - mt.apple) > 2000 ? [mt.mvhd] : [], durationMs: dur || null };

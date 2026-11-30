@@ -14,6 +14,7 @@ await ok('json and sidecar', () => { const j = { format: 'baseline-marks', v: 1,
   assert.equal(M.markToVideoSec({ t: T0 + 30000 }, rec), 30); assert.equal(M.markToVideoSec({ t: T0 + 30000 }, { ...rec, offsetSec: -1.5 }), 28.5);
   assert.equal(M.parseMarks('garbage'), null); assert.equal(M.parseMarks({ format: 'other', marks: [] }), null); assert.equal(M.parseMarks('B1.z.zz.q1'), null); });
 await ok('start time in the file name', () => { assert.equal(M.startFromName('match_bl1764471234567.mov'), 1764471234567); assert.equal(M.startFromName('IMG_1234.MOV'), null); assert.equal(M.startFromName('x_bl17644712345678.mov'), null); });
+await ok('sidecar beats the file name', async () => { const f = new Blob([new Uint8Array(16)]); f.name = 'a_bl1764470000000.mov'; const r = await M.videoStart(f, M.recFromSidecar({ format: 'baseline-rec', v: 1, startMs: 1764470000210 })); assert.equal(r.startMs, 1764470000210); assert.equal((await M.videoStart(f)).startMs, 1764470000000); });
 await ok('iso dates', () => { assert.equal(M.parseIsoDate('2026-11-27T18:03:12-0300').t, Date.UTC(2026, 10, 27, 21, 3, 12)); assert.equal(M.parseIsoDate('2026-11-27T21:03:12Z').t, Date.UTC(2026, 10, 27, 21, 3, 12)); assert.equal(M.parseIsoDate('2026-11-27T21:03:12').local, true); });
 
 // a small moov: mvhd (version 0) + QuickTime meta with com.apple.quicktime.creationdate
