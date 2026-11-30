@@ -41,6 +41,7 @@ const D = {
   savedLocal: ['Gravação salva. Abra "Gravações" para salvar no Arquivos ou analisar.', 'Recording saved. Open "Recordings" to save it to Files or analyze it.'],
   savedFolder: ['Gravação salva na pasta {n}.', 'Recording saved in folder {n}.'],
   memWarn: ['Este navegador não tem armazenamento para gravações longas: o vídeo fica na memória. Grave no máximo uns 10 minutos.', 'This browser has no storage for long recordings: the video is kept in memory. Record about 10 minutes at most.'],
+  noWake: ['Atenção: não consegui manter a tela acesa. Se a tela apagar, o iPhone para a câmera. Desligue o Modo Pouca Energia ou ponha Bloqueio Automático em Nunca.', 'Warning: could not keep the screen on. If the screen locks, the phone stops the camera. Turn off Low Power Mode or set Auto-Lock to Never.'],
   hidden: ['A tela foi bloqueada ou você saiu do app: a câmera pode ter parado nesse trecho.', 'The screen was locked or you left the app: the camera may have stopped for that part.'],
   ended: ['A câmera parou (outro app usou a câmera?). A gravação foi salva até aqui.', 'The camera stopped (another app took it?). The recording was saved up to here.'],
   full: ['Espaço acabando: a gravação foi encerrada e salva.', 'Running out of space: the recording was stopped and saved.'],
@@ -90,7 +91,7 @@ function workerSink() { const w = new Worker(new URL('./rec-worker.js', import.m
   w.onmessage = e => { const p = wait.get(e.data.id); if (!p) return; wait.delete(e.data.id); e.data.ok ? p.res(e.data) : p.rej(new Error(e.data.err)); };
   w.onerror = e => { for (const p of wait.values()) p.rej(new Error(e.message || 'worker error')); wait.clear(); };
   const call = (m, tr) => new Promise((res, rej) => { m.id = ++id; wait.set(m.id, { res, rej }); w.postMessage(m, tr || []); });
-  return { kind: 'opfs', open: name => call({ op: 'open', name }), append: (buf, flush) => call({ op: 'append', buf, flush }, [buf]), close: () => call({ op: 'close' }), json: (name, text) => call({ op: 'json', name, text }), finalize: (startMs, name) => call({ op: 'finalize', startMs, name }).then(r => r.dur) }; }
+  return { kind: 'opfs', open: name => call({ op: 'open', name }), append: (buf, flush) => call({ op: 'append', buf, flush }, [buf]), close: () => call({ op: 'close' }), json: (name, text) => call({ op: 'json', name, text }), finalize: (startMs, name) => call({ op: 'finalize', startMs, name }).then(r => r.dur), undo: name => call({ op: 'undo', name }).then(r => r.undone) }; }
 function dirSink(dh) { let wr = null, cur = null;
   return { kind: 'dir', name: dh.name, open: async name => { cur = name; wr = await (await dh.getFileHandle(name, { create: true })).createWritable(); },
     finalize: async startMs => { if (wr) { await wr.close(); wr = null; } const fh = await dh.getFileHandle(cur), f = await fh.getFile(); const r = await finalize(async (o, n) => new Uint8Array(await f.slice(o, o + n).arrayBuffer()), f.size, { startMs }); if (!r) return null;
@@ -159,8 +160,15 @@ async function startRec() { if (!window.MediaRecorder) { toast(t('noRec'), 6000)
   rec.start(1000); setUI(true); wakeOn(); S.timer = setInterval(tick, 500); tick();
   S.spaceT = setInterval(async () => { if (sink.kind !== 'opfs') return; const f = await refreshSpace(); if (f != null && f < 400e6) { toast(t('full'), 8000); stopRec(); } }, 20000); refreshSpace(); }
 async function stopRec() { const c = S.cur; if (!c || c.stopping) return; c.stopping = true; if (live) live.stop(); clearInterval(S.timer); clearInterval(S.spaceT); try { if (c.rec.state !== 'inactive') c.rec.stop(); } catch (e) {} await c.done; await S.chain;
-  c.durationMs = c.startMs ? c.stopMs - c.startMs : null; if (c.opened) { try { const d = await c.sink.finalize(c.startMs); if (d) c.durationMs = Math.round(d * 1000); } catch (e) { console.warn('finalize', e); } mergeWatch(c); await writeSide(c); await c.sink.close().catch(e => console.warn(e)); }
+  c.durationMs = c.startMs ? c.stopMs - c.startMs : null; if (c.opened) { const wall = c.durationMs; let fin = false; try { const d = await c.sink.finalize(c.startMs); if (d) { c.durationMs = Math.round(d * 1000); fin = true; } } catch (e) { console.warn('finalize', e); } mergeWatch(c); await writeSide(c); await c.sink.close().catch(e => console.warn(e));
+    // safety net: the finished file must open and seek in this browser's own player; if it does not, the recording goes back exactly as the camera wrote it
+    if (fin && c.sink.undo && !(await playable(c.name, wall))) { console.warn('finalized file did not play: undoing'); try { await c.sink.undo(c.name); c.durationMs = wall; c.finalizeUndone = true; await writeSide(c); } catch (e) { console.warn('undo', e); } } }
   setUI(false); wakeOff(); S.cur = null; S.last = c; toast(c.sink.kind === 'dir' ? t('savedFolder', { n: c.sink.name }) : t('savedLocal'), 5000); refreshSpace(); }
+async function playable(name, wallMs) { let url = null; const v = document.createElement('video'); v.muted = true; v.preload = 'metadata'; v.playsInline = true;
+  const ev = (type, ms) => new Promise(res => { const tm = setTimeout(() => res('timeout'), ms); const f = e => { clearTimeout(tm); v.removeEventListener(type, f); v.removeEventListener('error', f); res(e.type); }; v.addEventListener(type, f); v.addEventListener('error', f); });
+  try { const f = await (await (await opfsDir()).getFileHandle(name)).getFile(); url = URL.createObjectURL(f); let p = ev('loadedmetadata', 15000); v.src = url; const r1 = await p; if (r1 === 'timeout') return true; /* no answer is not proof of damage */ if (r1 !== 'loadedmetadata') return false;
+    const d = v.duration; if (!isFinite(d) || d <= 0) return false; if (wallMs && Math.abs(d * 1000 - wallMs) > Math.max(5000, wallMs * 0.15)) return false;
+    p = ev('seeked', 15000); v.currentTime = d * 0.9; const r2 = await p; return r2 !== 'error'; } catch (e) { console.warn('check', e); return true; } finally { v.removeAttribute('src'); try { v.load(); } catch (e) {} if (url) URL.revokeObjectURL(url); } }
 function tick() { const c = S.cur; const ms = c && c.startMs ? Date.now() - c.startMs : 0; $('clock').textContent = fmtDur(ms); $('dclock').textContent = fmtDur(ms); }
 function setUI(on) { $('go').classList.toggle('on', on); $('go').setAttribute('aria-label', on ? 'Stop' : 'Rec'); $('recdot').hidden = !on; $('hl').hidden = !on; $('dim').hidden = !on; $('pts').hidden = !(on && cfg.pts); $('setBtn').hidden = on; $('libBtn').hidden = on;
   $('hlN').textContent = '0'; $('ptMeN').textContent = '0'; $('ptOppN').textContent = '0'; if (!on) { $('dimmer').hidden = true; $('clock').textContent = '0:00'; } info(); }
@@ -182,7 +190,9 @@ function mergeWatch(c) { if (!c.startMs || !c.durationMs) return 0; const pool =
 // ---------- dim screen, wake lock, interruptions
 $('dim').onclick = () => { $('dimmer').hidden = false; };
 { let last = 0; $('dimmer').addEventListener('click', e => { if (e.target.closest('#hl2')) return; const n = Date.now(); if (n - last < 450) $('dimmer').hidden = true; last = n; }); }
-async function wakeOn() { try { if (navigator.wakeLock) S.wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+// the screen must not lock while recording (iPhone stops the camera when it does): keep the lock, take it again if the system drops it, and say so when it cannot be had
+async function wakeOn() { let ok = false; try { if (navigator.wakeLock) { S.wake = await navigator.wakeLock.request('screen'); ok = true; S.wake.addEventListener('release', () => { if (S.cur && !document.hidden) setTimeout(wakeOn, 300); }); } } catch (e) { console.warn('wake lock', e); }
+  if (!ok && S.cur && !S.wakeWarned) { S.wakeWarned = true; toast(t('noWake'), 12000); } }
 function wakeOff() { try { S.wake && S.wake.release(); } catch (e) {} S.wake = null; }
 document.addEventListener('visibilitychange', () => { const c = S.cur; if (!c) return; if (document.hidden) S.lastHidden = Date.now(); else { if (S.lastHidden) { c.gaps.push([S.lastHidden, Date.now()]); writeSideSoon(); toast(t('hidden'), 6000); } S.lastHidden = 0; wakeOn(); } });
 addEventListener('beforeunload', e => { if (S.cur) { e.preventDefault(); e.returnValue = ''; } });
