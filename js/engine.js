@@ -893,8 +893,8 @@ function autoCourtCore(img, dbg) {
   if (dbg) dbg.best = best && [best.score, best.vis];
   if (!best || best.score < 4000) return null;
   // check the most promising namings with the full camera fit and keep the one that explains the most lines well
-  tops.sort((u, v) => v.score - u.score); let pick = null; const seen = new Set();
-  for (const hyp of tops) { if (seen.size >= 14 || (pick && pick.n >= 6)) break; const raw = {};
+  tops.sort((u, v) => v.score - u.score); let pick = null; const seen = new Set(); // the best-scoring naming can be a wrong one with six lines (a clay court, 01/12/2026: a neighbouring court and a fence), so a few more are checked before settling
+  for (const hyp of tops) { if (seen.size >= 14 || (pick && (pick.n >= 9 || (pick.n >= 6 && seen.size >= 4)))) break; const raw = {};
     for (const id in hyp.per) { const q = hyp.per[id]; if (q.m && !id.startsWith('far') && q.n >= 6 && q.hit / q.n >= 0.5 && Math.hypot(q.first[0] - q.last[0], q.first[1] - q.last[1]) > 30 * s) raw[id] = [[q.first[0], q.first[1]], [q.last[0], q.last[1]]]; }
     const key = Object.keys(raw).map(id => id + Math.round(raw[id][0][1] / 20)).join(); if (seen.has(key) || Object.keys(raw).length < 4) continue; seen.add(key);
     let lines = {}; for (const id in raw) lines[id] = refineLine(img, raw[id][0], raw[id][1], s); let cal = calibrate(lines, W, H); if (!cal) continue;
