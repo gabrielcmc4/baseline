@@ -100,7 +100,7 @@ export function techniqueNotes(shots, strokeName, { mode, farMe } = {}) { const 
     if (!farMe) { const tm = []; for (const q of G) { let p = null; for (const o of opp) { if (o.t >= q.t) break; p = o; } if (!p || !p.tLand) continue; const dt = q.t - (p.t + p.tLand); if (dt > 0.05 && dt < 1.6) tm.push([q, dt]); }
       if (tm.length >= 2 * MIN) { const A = tm.filter(x => x[1] >= 0.3 && x[1] <= 0.65).map(x => x[0]), B = tm.filter(x => x[1] > 0.65).map(x => x[0]); notes.push(note('time', A, B, { m: med(tm.map(x => x[1])) })); } }
     { const over = G.filter(q => q.result !== 'net' && q.clear != null), A = over.filter(q => q.clear > 0.6), B = G.filter(q => q.result === 'net' || (q.clear != null && q.clear <= 0.6)); const n = note('net', A, B, { netShare: G.filter(q => q.result === 'net').length / G.length, clr: med(over.map(q => q.clear)) }); if (n) notes.push(n); }
-    { const cut = 1200, A = G.filter(q => q.rpm > cut), B = G.filter(q => !(q.rpm > cut)); notes.push(note('spin', A, B, { cut })); }
+    { const cut = 1200, ok = q => !q.spinLoose && Math.abs(q.rpm || 0) < 4500, A = G.filter(q => ok(q) && q.rpm > cut), B = G.filter(q => ok(q) && !(q.rpm > cut)); notes.push(note('spin', A, B, { cut })); }
     { const Bd = G.filter(q => q.body && q.body.n >= 8); // body movement (body.js), when it was asked for
       { const X = Bd.filter(q => q.body.turnB != null); if (X.length >= 2 * MIN) { const A = X.filter(q => q.body.turnB >= 45); notes.push(note('turn', A, X.filter(q => !A.includes(q)), { share: A.length / X.length })); } }
       { const X = Bd.filter(q => q.body.knee != null); if (X.length >= 2 * MIN) { const m = med(X.map(q => q.body.knee)); notes.push(note('knee', X.filter(q => q.body.knee < m), X.filter(q => q.body.knee >= m), { m })); } }
