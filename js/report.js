@@ -3,7 +3,8 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (n, a = {}, parent, text) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 export const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-export const isEst = s => !!(s.approx || (s.landSd && s.landSd[1] > 3)); // landing depth only estimated: the ball was lost before it came down
+export const isEst = s => !!(s.approx || (s.landSd && s.landSd[1] > (s.hit && s.bounce ? 3 : 2))); // landing depth only estimated: the ball was lost before it came down, or the track leaves it loose by more than 2 m (clay match 01/12/2026: such landings read 8-15 m long)
+export const spinOk = s => !s.far && !s.spinLoose && Math.abs(s.rpm || 0) < 4500 && !((s.rpmSd || 0) > Math.max(1500, Math.abs(s.rpm || 0))); // a spin worth a number: not capped, and not looser than the value itself
 export const resLabel = s => t(s.result) + (s.reviewed && s.lc && s.lc.line ? ' (' + t('lcSeen', { cm: Math.abs(s.lc.cm) }) + ')' : isEst(s) && s.result !== 'net' ? ' (' + t('estLand') + ')' : s.close ? ' (' + t(s.lc && s.lc.line ? 'lcTie' : 'closeCall') + ')' : '');
 export function spinKind(s) { if (Math.abs(s.cl) < Math.max(s.clSd, 0.02)) return 'flat'; return s.cl > 0 ? 'topspin' : 'slice'; }
 

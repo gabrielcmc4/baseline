@@ -5,8 +5,7 @@ export async function initFast(src) { if (FASTMOD) return true; try { const byte
 export const fastOn = () => !!FASTMOD;
 export const COURT = { S: 4.115, D: 5.485, SV: 6.40, LEN: 23.77, NET: 11.885, POST: 6.4, NET_C: 0.914, NET_P: 1.07 };
 COURT.SV = 5.485; // service line distance from baseline
-const G = 9.81, KM = 0.0371, RB = 0.0335; let KD = 0.0204;
-export function setDrag(m) { KD = 0.0204 * m; } // dev: scale the drag of the flight model
+const G = 9.81, KD = 0.0204, KM = 0.0371, RB = 0.0335;
 export const netHeight = x => COURT.NET_C + (COURT.NET_P - COURT.NET_C) * Math.min(1, Math.abs(x) / COURT.POST) ** 2;
 
 // ---------- small linear algebra ----------
